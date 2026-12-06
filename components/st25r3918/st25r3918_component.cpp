@@ -450,6 +450,34 @@ void ST25R3918Component::publish_sensors_() {
       }
     }
   }
+
+  // Per-bay runtime: report the usage of the cart currently sitting in each bay.
+  // Unlike the active-cart sensors above, these don't flip-flop when two carts are present.
+  for (int b = 0; b < 2; b++) {
+    if (this->usage_time_bay_sensor_[b] == nullptr && this->scent_remaining_bay_sensor_[b] == nullptr) {
+      continue;
+    }
+    std::string cart = this->bay_present_[b] ? this->bay_cart_id_[b] : "";
+    if (cart.empty()) {
+      continue;  // bay empty: leave sensors at their last known value
+    }
+    auto it = this->cart_usage_seconds_.find(cart);
+    uint32_t usage_seconds = (it != this->cart_usage_seconds_.end()) ? it->second : 0;
+    if (this->usage_time_bay_sensor_[b] != nullptr) {
+      float hours = usage_seconds / 3600.0f;
+      if (std::abs(this->usage_time_bay_sensor_[b]->state - hours) > 0.01f || std::isnan(this->usage_time_bay_sensor_[b]->state)) {
+        this->usage_time_bay_sensor_[b]->publish_state(hours);
+      }
+    }
+    if (this->scent_remaining_bay_sensor_[b] != nullptr) {
+      float remaining = 100.0f * (1.0f - (float)usage_seconds / (float)TOTAL_LIFE_SECONDS);
+      if (remaining < 0.0f) remaining = 0.0f;
+      if (remaining > 100.0f) remaining = 100.0f;
+      if (std::abs(this->scent_remaining_bay_sensor_[b]->state - remaining) > 0.1f || std::isnan(this->scent_remaining_bay_sensor_[b]->state)) {
+        this->scent_remaining_bay_sensor_[b]->publish_state(remaining);
+      }
+    }
+  }
 #endif
 }
 
@@ -483,12 +511,26 @@ void ST25R3918Component::update_usage_time_() {
   this->last_usage_update_ = now;
 }
 
+// NVS keys are limited to 15 chars but Pura cart IDs are 16 hex chars, so
+// putUInt(cart_id, ...) silently failed and usage never persisted across reboots.
+// Store under a stable FNV-1a hash of the cart ID (8 hex chars) instead.
+static std::string usage_nvs_key(const std::string &cart_id) {
+  uint32_t h = 2166136261u;
+  for (const char *p = cart_id.c_str(); *p != '\0'; p++) {
+    h ^= static_cast<uint8_t>(*p);
+    h *= 16777619u;
+  }
+  char buf[9];
+  snprintf(buf, sizeof(buf), "%08X", h);
+  return std::string(buf);
+}
+
 void ST25R3918Component::load_usage_data_() {
   ::Preferences prefs;
   if (prefs.begin("pura_usage", true)) {  // true = read-only
     // Load usage for each configured cart
     for (const auto &pair : this->configured_cart_names_) {
-      uint32_t seconds = prefs.getUInt(pair.first.c_str(), 0);
+      uint32_t seconds = prefs.getUInt(usage_nvs_key(pair.first).c_str(), 0);
       if (seconds > 0) {
         this->cart_usage_seconds_[pair.first] = seconds;
         ESP_LOGD(TAG, "Loaded usage for %s: %.1f hours", pair.second.c_str(), seconds / 3600.0f);
@@ -502,7 +544,7 @@ void ST25R3918Component::save_usage_data_() {
   ::Preferences prefs;
   if (prefs.begin("pura_usage", false)) {
     for (const auto &pair : this->cart_usage_seconds_) {
-      prefs.putUInt(pair.first.c_str(), pair.second);
+      prefs.putUInt(usage_nvs_key(pair.first).c_str(), pair.second);
     }
     prefs.end();
     ESP_LOGD(TAG, "Saved usage data to flash");

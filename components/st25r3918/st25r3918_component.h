@@ -53,6 +53,8 @@ class ST25R3918Component : public PollingComponent {
 #ifdef USE_SENSOR
   void set_usage_time_sensor(sensor::Sensor *sensor) { this->usage_time_sensor_ = sensor; }
   void set_scent_remaining_sensor(sensor::Sensor *sensor) { this->scent_remaining_sensor_ = sensor; }
+  void set_usage_time_bay_sensor(int bay, sensor::Sensor *sensor) { this->usage_time_bay_sensor_[bay] = sensor; }
+  void set_scent_remaining_bay_sensor(int bay, sensor::Sensor *sensor) { this->scent_remaining_bay_sensor_[bay] = sensor; }
 #endif
 
   // Force an immediate write of usage counters to NVS (call before rebooting).
@@ -135,6 +137,8 @@ class ST25R3918Component : public PollingComponent {
 #ifdef USE_SENSOR
   sensor::Sensor *usage_time_sensor_{nullptr};
   sensor::Sensor *scent_remaining_sensor_{nullptr};
+  sensor::Sensor *usage_time_bay_sensor_[2]{nullptr, nullptr};
+  sensor::Sensor *scent_remaining_bay_sensor_[2]{nullptr, nullptr};
 #endif
 
   // Internal methods
