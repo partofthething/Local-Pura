@@ -63,6 +63,8 @@ st25r3918:
       name: "Volcano"
     - cart_id: "E002080F770791E3"
       name: "Holiday"
+    - cart_id: "E002080F7713CBAD"
+      name: "Holiday"
 
 text_sensor:
   - platform: st25r3918
@@ -70,11 +72,23 @@ text_sensor:
       name: "Fragrance name"
     cart_id:
       name: "Cart ID"
+    cart_id_bay1:
+      name: "Bay 1 cart ID"
+    cart_id_bay2:
+      name: "Bay 2 cart ID"
+    fragrance_name_bay1:
+      name: "Bay 1 fragrance"
+    fragrance_name_bay2:
+      name: "Bay 2 fragrance"
 
 binary_sensor:
   - platform: st25r3918
     tag_present:
       name: "Cart present"
+    present_bay1:
+      name: "Bay 1 present"
+    present_bay2:
+      name: "Bay 2 present"
 
   - platform: gpio
     id: setup_button
